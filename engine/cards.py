@@ -1,11 +1,11 @@
 from dataclasses import dataclass
 from typing import List, Dict, Optional, Tuple
 
-# SUITS = ('♠', '♥', '♦', '♣')
-SUITS = ('Spade', 'Hearts', 'Diamond', 'Club')
+SUITS = ('♠', '♥', '♦', '♣')
+# SUITS = ('Spade', 'Hearts', 'Diamond', 'Club')
 RANKS = ('7', '8', '9', '10', 'J', 'Q', 'K', 'A')
 
-# Очки карт
+
 TRUMP_POINTS: Dict[str, int] = {
     'J': 20, '9': 14, 'A': 11, '10': 10,
     'K': 4, 'Q': 3, '8': 0, '7': 0
@@ -16,7 +16,7 @@ NON_TRUMP_POINTS: Dict[str, int] = {
     'J': 2, '9': 0, '8': 0, '7': 0
 }
 
-# Порядок старшинства во взятке (чем больше индекс, тем старше карта)
+
 TRUMP_RANK: Dict[str, int] = {
     '7': 0, '8': 1, 'Q': 2, 'K': 3,
     '10': 4, 'A': 5, '9': 6, 'J': 7
@@ -27,7 +27,7 @@ NON_TRUMP_RANK: Dict[str, int] = {
     'Q': 4, 'K': 5, '10': 6, 'A': 7
 }
 
-# Порядок карт для поиска комбинаций (Терц, Полтина)
+
 SEQUENCE_INDEX: Dict[str, int] = {r: i for i, r in enumerate(RANKS)}
 
 
@@ -41,22 +41,17 @@ class Card:
 
 
 def create_deck() -> List[Card]:
-    """Создает стандартную колоду из 32 карт."""
     return [Card(rank, suit) for suit in SUITS for rank in RANKS]
 
 
 def get_card_points(card: Card, trump: str) -> int:
-    """Возвращает количество очков, которое дает карта при заданном козыре."""
     if card.suit == trump:
         return TRUMP_POINTS[card.rank]
     return NON_TRUMP_POINTS[card.rank]
 
 
 def compare_cards(card1: Card, card2: Card, lead_suit: str, trump: str) -> Card:
-    """
-    Определяет, какая из двух карт побеждает в сравнении.
-    card1 — текущая старшая карта на столе, card2 — новая сыгранная карта.
-    """
+
     if card1.suit == card2.suit:
         rank_table = TRUMP_RANK if card1.suit == trump else NON_TRUMP_RANK
         return card1 if rank_table[card1.rank] > rank_table[card2.rank] else card2
@@ -77,12 +72,6 @@ def compare_cards(card1: Card, card2: Card, lead_suit: str, trump: str) -> Card:
 
 
 def find_combinations(hand: List[Card], trump: str) -> Dict[str, object]:
-    """
-    Ищет комбинации на руке:
-    - Терц (3 подряд одной масти): +20
-    - Полтина / Берц (4 подряд одной масти): +50
-    - Бела (K + Q козырной масти): +20
-    """
     sequences = []  # (points, length, top_rank_idx, suit)
     by_suit: Dict[str, List[Card]] = {s: [] for s in SUITS}
     for card in hand:
@@ -107,7 +96,7 @@ def find_combinations(hand: List[Card], trump: str) -> Dict[str, object]:
             pts = 50 if len(run) >= 4 else 20
             sequences.append((pts, len(run), run[-1], suit))
 
-    # Проверка Белы (козырные K и Q)
+
     trump_ranks = {c.rank for c in by_suit[trump]}
     has_bela = int('K' in trump_ranks and 'Q' in trump_ranks)
     bela_points = 20 if has_bela else 0
@@ -135,21 +124,15 @@ def extract_hand_features(
     seat_pos: int,
     bid_round: int
 ) -> Dict[str, float]:
-    """
-    Извлекает ~20 числовых признаков из 6 карт на руке для обучения модели торгов.
-    """
     trumps = [c for c in hand_6 if c.suit == trump]
     non_trumps = [c for c in hand_6 if c.suit != trump]
     trump_ranks = {c.rank for c in trumps}
 
-    # Подсчет мастей
     suit_counts = {s: sum(1 for c in hand_6 if c.suit == s) for s in SUITS}
     non_trump_counts = [cnt for s, cnt in suit_counts.items() if s != trump]
 
-    # Комбинации на первых 6 картах
     combos = find_combinations(hand_6, trump)
 
-    # Учет открытой карты в 1-м раунде торгов (если игрок заберет ее себе)
     open_is_trump = int(open_card is not None and open_card.suit == trump)
     open_points = get_card_points(open_card, trump) if open_card else 0
 
