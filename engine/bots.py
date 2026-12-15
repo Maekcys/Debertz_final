@@ -1,0 +1,131 @@
+from engine.cards import TRUMP_POWER, NON_TRUMP_POWER, get_card_points
+from engine.game import winner_in_this_move, play_single_round
+
+
+class HeuristicBot:
+    def get_card_power(self, card, trump):
+        if card.suit == trump:
+            return TRUMP_POWER[card.rank]
+        else:
+            return NON_TRUMP_POWER[card.rank]
+
+    def get_strongest_card(self, cards, trump):
+        best_card = cards[0]
+        best_power = self.get_card_power(best_card, trump)
+        for card in cards[1:]:
+            power = self.get_card_power(card, trump)
+            if power > best_power:
+                best_power = power
+                best_card = card
+        return best_card
+
+    def get_weakest_card(self, cards, trump):
+        worst_card = cards[0]
+        worst_power = self.get_card_power(worst_card, trump)
+        for card in cards[1:]:
+            power = self.get_card_power(card, trump)
+            if power < worst_power:
+                worst_power = power
+                worst_card = card
+        return worst_card
+
+    def get_cheapest_card(self, cards, trump):
+        cheapest_card = cards[0]
+        min_points = get_card_points(cheapest_card, trump)
+        min_power = self.get_card_power(cheapest_card, trump)
+
+        for card in cards[1:]:
+            pts = get_card_points(card, trump)
+            power = self.get_card_power(card, trump)
+            if pts < min_points or (pts == min_points and power < min_power):
+                min_points = pts
+                min_power = power
+                cheapest_card = card
+        return cheapest_card
+
+    def choose_card(self, hand, legal_moves, table_cards, trump, partner_is_winning):
+        if len(legal_moves) == 1:
+            return legal_moves[0]
+
+        if len(table_cards) == 0:
+            trumps = []
+            non_trump_aces = []
+            for card in legal_moves:
+                if card.suit == trump:
+                    trumps.append(card)
+                elif card.rank == 'A':
+                    non_trump_aces.append(card)
+
+            strong_trumps = []
+            for card in trumps:
+                if card.rank == 'J' or card.rank == '9':
+                    strong_trumps.append(card)
+
+            if len(strong_trumps) > 0:
+                return self.get_strongest_card(strong_trumps, trump)
+
+            if len(non_trump_aces) > 0:
+                return non_trump_aces[0]
+
+            return self.get_weakest_card(legal_moves, trump)
+
+        if partner_is_winning:
+            winner_idx, current_best = winner_in_this_move(table_cards, trump)
+            
+            is_last_to_act = (len(table_cards) == 3)
+            has_strong_trump = (current_best.suit == trump and (current_best.rank == 'J' or current_best.rank == '9'))
+            has_side_ace = (current_best.suit != trump and current_best.rank == 'A')
+            
+            partner_is_safe = is_last_to_act or has_strong_trump or has_side_ace
+
+            fat_cards = []
+            for card in legal_moves:
+                if card.suit != trump and (card.rank == '10' or card.rank == 'A'):
+                    fat_cards.append(card)
+
+            if partner_is_safe and len(fat_cards) > 0:
+                best_fat = fat_cards[0]
+                for card in fat_cards[1:]:
+                    if get_card_points(card, trump) > get_card_points(best_fat, trump):
+                        best_fat = card
+                return best_fat
+
+            return self.get_cheapest_card(legal_moves, trump)
+
+        winner_idx, best_opp_card = winner_in_this_move(table_cards, trump)
+
+        winning_moves = []
+        for card in legal_moves:
+            if card.suit == best_opp_card.suit:
+                if self.get_card_power(card, trump) > self.get_card_power(best_opp_card, trump):
+                    winning_moves.append(card)
+            elif card.suit == trump and best_opp_card.suit != trump:
+                winning_moves.append(card)
+
+        if len(winning_moves) > 0:
+            return self.get_weakest_card(winning_moves, trump)
+
+        return self.get_cheapest_card(legal_moves, trump)
+
+
+def simple_trump_strategy(hands, open_card, dealer_idx):
+    bidder = (dealer_idx + 1) % 4
+    return open_card.suit, bidder
+
+
+if __name__ == '__main__':
+    bots = []
+    for i in range(4):
+        bots.append(HeuristicBot())
+
+    print("=== ЛОГ ПЕРВОЙ ИГРЫ ===")
+    first_game = play_single_round(bots, simple_trump_strategy, dealer_idx=0, verbose=True)
+    print("Итог 1-й игры:", first_game)
+    print("=========================")
+
+    for round_num in range(100):
+        res = play_single_round(bots, simple_trump_strategy, dealer_idx=round_num % 4, verbose=False)
+        pts_sum = res['trick_points'][0] + res['trick_points'][1]
+        assert pts_sum == 162, f"Ошибка в раздаче {round_num}: сумма очков {pts_sum} != 162"
+
+    print("Все 100 раздач успешно сыграны! Сумма очков за взятки всегда равна 162.")
