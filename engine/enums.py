@@ -18,3 +18,4 @@ class Rank(StrEnum):
     KING = 'K'
     ACE = 'A'
 
+
