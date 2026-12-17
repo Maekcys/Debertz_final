@@ -1,12 +1,20 @@
 import os
 import csv
 import random
-from engine.cards import SUITS, extract_hand_features
+from typing import Any
+from engine.cards import extract_hand_features
+from engine.enums import Suit
 from engine.game import play_single_round
 from engine.bots import HeuristicBot
+from engine.structures import Card
 
 
-def exploratory_trump_strategy(hands, open_card, dealer_idx, state_holder):
+def exploratory_trump_strategy(
+    hands: list[list[Card]],
+    open_card: Card,
+    dealer_idx: int,
+    state_holder: dict[str, Any],
+) -> tuple[Suit, int]:
     bidder_idx = random.randint(0, 3)
     seat_pos = (bidder_idx - (dealer_idx + 1)) % 4
 
@@ -15,10 +23,7 @@ def exploratory_trump_strategy(hands, open_card, dealer_idx, state_holder):
         chosen_trump = open_card.suit
     else:
         bid_round = 2
-        other_suits = []
-        for s in SUITS:
-            if s != open_card.suit:
-                other_suits.append(s)
+        other_suits = [s for s in Suit if s != open_card.suit]
         chosen_trump = random.choice(other_suits)
 
     state_holder['initial_hand_6'] = list(hands[bidder_idx])
@@ -69,25 +74,19 @@ def generate_dataset(num_rounds=60000, output_path='data/debertz_2x2.csv'):
         bidding_team = round_state['bidder_idx'] % 2
         defender_team = 1 - bidding_team
 
-        team_points = game_result['total_scores'][bidding_team]
-        opp_points = game_result['total_scores'][defender_team]
+        team_points = game_result.total_scores[bidding_team]
+        opp_points = game_result.total_scores[defender_team]
 
-        if team_points > opp_points:
-            team_won = 1
-        else:
-            team_won = 0
+        team_won = 1 if team_points > opp_points else 0
+        is_bayt = 1 if team_points == 0 else 0
 
-        if team_points == 0:
-            is_bayt = 1
-        else:
-            is_bayt = 0
+        row = features.to_dict()
+        row['is_bayt'] = is_bayt
+        row['team_points'] = team_points
+        row['opp_points'] = opp_points
+        row['team_won'] = team_won
 
-        features['is_bayt'] = is_bayt
-        features['team_points'] = team_points
-        features['opp_points'] = opp_points
-        features['team_won'] = team_won
-
-        dataset_rows.append(features)
+        dataset_rows.append(row)
 
         if (round_idx + 1) % 10000 == 0:
             print(f"Сыграно {round_idx + 1} / {num_rounds} раздач...")
