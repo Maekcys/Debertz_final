@@ -1,24 +1,28 @@
 from dataclasses import dataclass
+from typing import Literal
 
-SUITS = ['Spades', 'Hearts', 'Diamonds', 'Clubs']
-RANKS = ['7', '8', '9', '10', 'J', 'Q', 'K', 'A']
+Suit = Literal['Spades', 'Hearts', 'Diamonds', 'Clubs']
+Rank = Literal['7', '8', '9', '10', 'J', 'Q', 'K', 'A']
 
-TRUMP_POINTS = {
+SUITS: tuple[Suit, ...] = ('Spades', 'Hearts', 'Diamonds', 'Clubs')
+RANKS: tuple[Rank, ...] = ('7', '8', '9', '10', 'J', 'Q', 'K', 'A')
+
+TRUMP_POINTS: dict[Rank, int] = {
     'J': 20, '9': 14, 'A': 11, '10': 10,
     'K': 4, 'Q': 3, '8': 0, '7': 0
 }
 
-NON_TRUMP_POINTS = {
+NON_TRUMP_POINTS: dict[Rank, int] = {
     'A': 11, '10': 10, 'K': 4, 'Q': 3,
     'J': 2, '9': 0, '8': 0, '7': 0
 }
 
-TRUMP_POWER = {
+TRUMP_POWER: dict[Rank, int] = {
     '7': 0, '8': 1, 'Q': 2, 'K': 3,
     '10': 4, 'A': 5, '9': 6, 'J': 7
 }
 
-NON_TRUMP_POWER = {
+NON_TRUMP_POWER: dict[Rank, int] = {
     '7': 0, '8': 1, '9': 2, 'J': 3,
     'Q': 4, 'K': 5, '10': 6, 'A': 7
 }
@@ -26,27 +30,27 @@ NON_TRUMP_POWER = {
 
 @dataclass(frozen=True)
 class Card:
-    rank: str
-    suit: str
+    rank: Rank
+    suit: Suit
 
     def __str__(self) -> str:
         return f"{self.rank} of {self.suit}"
 
 
 def create_deck() -> list[Card]:
-    deck = []
+    deck: list[Card] = []
     for suit in SUITS:
         for rank in RANKS:
             deck.append(Card(rank, suit))
     return deck
 
 
-def get_card_points(card: Card, trump: str) -> int:
+def get_card_points(card: Card, trump: Suit) -> int:
     points_table = TRUMP_POINTS if card.suit == trump else NON_TRUMP_POINTS
     return points_table[card.rank]
 
 
-def compare_cards(card1: Card, card2: Card, lead_suit: str, trump: str) -> Card:
+def compare_cards(card1: Card, card2: Card, lead_suit: Suit, trump: Suit) -> Card:
     # Случай 1: карты одной масти — побеждает старшая по таблице силы
     if card1.suit == card2.suit:
         power_table = TRUMP_POWER if card1.suit == trump else NON_TRUMP_POWER
@@ -64,19 +68,19 @@ def compare_cards(card1: Card, card2: Card, lead_suit: str, trump: str) -> Card:
     return card1
 
 
-def find_combinations(hand: list[Card], trump: str) -> dict[str, int]:
-    cards_by_suit: dict[str, list[Card]] = {suit: [] for suit in SUITS}
+def find_combinations(hand: list[Card], trump: Suit) -> dict[str, int]:
+    cards_by_suit: dict[Suit, list[Card]] = {suit: [] for suit in SUITS}
     for card in hand:
         cards_by_suit[card.suit].append(card)
 
-    found_sequences = []
+    found_sequences: list[list[int]] = []
 
     for suit, cards in cards_by_suit.items():
         if len(cards) < 3:
             continue
 
-        indices = sorted([RANKS.index(card.rank) for card in cards])
-        current_run = [indices[0]]
+        indices: list[int] = sorted([RANKS.index(card.rank) for card in cards])
+        current_run: list[int] = [indices[0]]
 
         for idx in indices[1:]:
             if idx == current_run[-1] + 1:
@@ -90,11 +94,11 @@ def find_combinations(hand: list[Card], trump: str) -> dict[str, int]:
             found_sequences.append(current_run)
 
     # Подсчитываем статистику по найденным последовательностям
-    sequence_points = 0
-    num_terts = 0
-    num_poltina = 0
-    max_seq_len = 0
-    max_seq_top_rank = -1
+    sequence_points: int = 0
+    num_terts: int = 0
+    num_poltina: int = 0
+    max_seq_len: int = 0
+    max_seq_top_rank: int = -1
 
     for seq in found_sequences:
         length = len(seq)
@@ -111,11 +115,11 @@ def find_combinations(hand: list[Card], trump: str) -> dict[str, int]:
         max_seq_top_rank = max(max_seq_top_rank, top_rank)
 
     # Проверка Белы (Король + Дама козырей)
-    trump_cards = set(cards_by_suit[trump])
+    trump_cards: set[Card] = set(cards_by_suit[trump])
     has_bela = int({Card('K', trump), Card('Q', trump)} <= trump_cards)
     bela_points = 20 if has_bela else 0
 
-    result = {
+    result: dict[str, int] = {
         'total_combo_points': sequence_points + bela_points,
         'sequence_points': sequence_points,
         'bela_points': bela_points,
@@ -131,17 +135,17 @@ def find_combinations(hand: list[Card], trump: str) -> dict[str, int]:
 def extract_hand_features(
     hand_6: list[Card],
     open_card: Card | None,
-    trump: str,
+    trump: Suit,
     seat_pos: int,
     bid_round: int,
 ) -> dict[str, int]:
     trumps: list[Card] = []
     non_trumps: list[Card] = []
-    suit_counts = {suit: 0 for suit in SUITS}
+    suit_counts: dict[Suit, int] = {suit: 0 for suit in SUITS}
 
-    total_points = 0
-    trump_points = 0
-    trump_power_sum = 0
+    total_points: int = 0
+    trump_points: int = 0
+    trump_power_sum: int = 0
 
     for card in hand_6:
         pts = get_card_points(card, trump)
@@ -155,13 +159,13 @@ def extract_hand_features(
         else:
             non_trumps.append(card)
 
-    trump_cards = set(trumps)
+    trump_cards: set[Card] = set(trumps)
 
     # Считаем показатели побочных мастей
     side_aces_count = sum(1 for card in non_trumps if card.rank == 'A')
     side_tens_count = sum(1 for card in non_trumps if card.rank == '10')
 
-    side_lengths = [count for suit, count in suit_counts.items() if suit != trump]
+    side_lengths: list[int] = [count for suit, count in suit_counts.items() if suit != trump]
     void_suits_count = side_lengths.count(0)
     singleton_suits_count = side_lengths.count(1)
     max_side_suit_len = max(side_lengths) if side_lengths else 0
@@ -172,7 +176,7 @@ def extract_hand_features(
 
     combos = find_combinations(hand_6, trump)
 
-    features = {
+    features: dict[str, int] = {
         # Контекст торгов
         'seat_pos': seat_pos,
         'bid_round': bid_round,
@@ -229,8 +233,8 @@ if __name__ == '__main__':
 
     # Проверка поиска комбинаций
     sample_hand = [
-        Card('7', 'Spades'), Card('8', 'Spades'), Card('9', 'Spades'), Card('10', 'Spades'),  # Полтина (+50)
-        Card('K', 'Hearts'), Card('Q', 'Hearts'),  # Бела (+20 при козыре Hearts)
+        Card('7', 'Spades'), Card('8', 'Spades'), Card('9', 'Spades'), Card('10', 'Spades'),
+        Card('K', 'Hearts'), Card('Q', 'Hearts'),
     ]
     res = find_combinations(sample_hand, trump='Hearts')
     assert res['total_combo_points'] == 70

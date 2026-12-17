@@ -1,17 +1,17 @@
-from engine.cards import TRUMP_POWER, NON_TRUMP_POWER, get_card_points
+from engine.cards import Card, Suit, TRUMP_POWER, NON_TRUMP_POWER, get_card_points
 from engine.game import winner_in_this_move, play_single_round
 
 
 class HeuristicBot:
-    def get_card_power(self, card, trump):
+    def get_card_power(self, card: Card, trump: Suit) -> int:
         if card.suit == trump:
             return TRUMP_POWER[card.rank]
         else:
             return NON_TRUMP_POWER[card.rank]
 
-    def get_strongest_card(self, cards, trump):
-        best_card = cards[0]
-        best_power = self.get_card_power(best_card, trump)
+    def get_strongest_card(self, cards: list[Card], trump: Suit) -> Card:
+        best_card: Card = cards[0]
+        best_power: int = self.get_card_power(best_card, trump)
         for card in cards[1:]:
             power = self.get_card_power(card, trump)
             if power > best_power:
@@ -19,9 +19,9 @@ class HeuristicBot:
                 best_card = card
         return best_card
 
-    def get_weakest_card(self, cards, trump):
-        worst_card = cards[0]
-        worst_power = self.get_card_power(worst_card, trump)
+    def get_weakest_card(self, cards: list[Card], trump: Suit) -> Card:
+        worst_card: Card = cards[0]
+        worst_power: int = self.get_card_power(worst_card, trump)
         for card in cards[1:]:
             power = self.get_card_power(card, trump)
             if power < worst_power:
@@ -29,10 +29,10 @@ class HeuristicBot:
                 worst_card = card
         return worst_card
 
-    def get_cheapest_card(self, cards, trump):
-        cheapest_card = cards[0]
-        min_points = get_card_points(cheapest_card, trump)
-        min_power = self.get_card_power(cheapest_card, trump)
+    def get_cheapest_card(self, cards: list[Card], trump: Suit) -> Card:
+        cheapest_card: Card = cards[0]
+        min_points: int = get_card_points(cheapest_card, trump)
+        min_power: int = self.get_card_power(cheapest_card, trump)
 
         for card in cards[1:]:
             pts = get_card_points(card, trump)
@@ -43,20 +43,27 @@ class HeuristicBot:
                 cheapest_card = card
         return cheapest_card
 
-    def choose_card(self, hand, legal_moves, table_cards, trump, partner_is_winning):
+    def choose_card(
+        self,
+        hand: list[Card],
+        legal_moves: list[Card],
+        table_cards: list[tuple[int, Card]],
+        trump: Suit,
+        partner_is_winning: bool,
+    ) -> Card:
         if len(legal_moves) == 1:
             return legal_moves[0]
 
         if len(table_cards) == 0:
-            trumps = []
-            non_trump_aces = []
+            trumps: list[Card] = []
+            non_trump_aces: list[Card] = []
             for card in legal_moves:
                 if card.suit == trump:
                     trumps.append(card)
                 elif card.rank == 'A':
                     non_trump_aces.append(card)
 
-            strong_trumps = []
+            strong_trumps: list[Card] = []
             for card in trumps:
                 if card.rank == 'J' or card.rank == '9':
                     strong_trumps.append(card)
@@ -71,20 +78,22 @@ class HeuristicBot:
 
         if partner_is_winning:
             winner_idx, current_best = winner_in_this_move(table_cards, trump)
-            
-            is_last_to_act = (len(table_cards) == 3)
-            has_strong_trump = (current_best.suit == trump and (current_best.rank == 'J' or current_best.rank == '9'))
-            has_side_ace = (current_best.suit != trump and current_best.rank == 'A')
-            
-            partner_is_safe = is_last_to_act or has_strong_trump or has_side_ace
 
-            fat_cards = []
+            is_last_to_act: bool = (len(table_cards) == 3)
+            has_strong_trump: bool = (
+                current_best.suit == trump and (current_best.rank == 'J' or current_best.rank == '9')
+            )
+            has_side_ace: bool = (current_best.suit != trump and current_best.rank == 'A')
+
+            partner_is_safe: bool = is_last_to_act or has_strong_trump or has_side_ace
+
+            fat_cards: list[Card] = []
             for card in legal_moves:
                 if card.suit != trump and (card.rank == '10' or card.rank == 'A'):
                     fat_cards.append(card)
 
             if partner_is_safe and len(fat_cards) > 0:
-                best_fat = fat_cards[0]
+                best_fat: Card = fat_cards[0]
                 for card in fat_cards[1:]:
                     if get_card_points(card, trump) > get_card_points(best_fat, trump):
                         best_fat = card
@@ -94,7 +103,7 @@ class HeuristicBot:
 
         winner_idx, best_opp_card = winner_in_this_move(table_cards, trump)
 
-        winning_moves = []
+        winning_moves: list[Card] = []
         for card in legal_moves:
             if card.suit == best_opp_card.suit:
                 if self.get_card_power(card, trump) > self.get_card_power(best_opp_card, trump):
@@ -108,13 +117,17 @@ class HeuristicBot:
         return self.get_cheapest_card(legal_moves, trump)
 
 
-def simple_trump_strategy(hands, open_card, dealer_idx):
+def simple_trump_strategy(
+    hands: list[list[Card]],
+    open_card: Card,
+    dealer_idx: int,
+) -> tuple[Suit, int]:
     bidder = (dealer_idx + 1) % 4
     return open_card.suit, bidder
 
 
 if __name__ == '__main__':
-    bots = []
+    bots: list[HeuristicBot] = []
     for i in range(4):
         bots.append(HeuristicBot())
 

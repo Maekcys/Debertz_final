@@ -1,19 +1,23 @@
 import random
+from typing import Any, Callable
 from engine.cards import (
-    SUITS, TRUMP_POWER, NON_TRUMP_POWER,
+    Card, Suit, SUITS, TRUMP_POWER, NON_TRUMP_POWER,
     create_deck, get_card_points, compare_cards, find_combinations
 )
 
 
-def winner_in_this_move(table_cards, trump):
-    lead_suit = table_cards[0][1].suit
-    best_player = table_cards[0][0]
-    best_card = table_cards[0][1]
+def winner_in_this_move(
+    table_cards: list[tuple[int, Card]],
+    trump: Suit,
+) -> tuple[int, Card]:
+    lead_suit: Suit = table_cards[0][1].suit
+    best_player: int = table_cards[0][0]
+    best_card: Card = table_cards[0][1]
 
     for i in range(1, len(table_cards)):
-        player = table_cards[i][0]
-        card = table_cards[i][1]
-        winner_card = compare_cards(best_card, card, lead_suit, trump)
+        player: int = table_cards[i][0]
+        card: Card = table_cards[i][1]
+        winner_card: Card = compare_cards(best_card, card, lead_suit, trump)
         if winner_card == card:
             best_player = player
             best_card = card
@@ -21,16 +25,21 @@ def winner_in_this_move(table_cards, trump):
     return best_player, best_card
 
 
-def get_legal_moves(hand, table_cards, trump, partner_is_winning):
+def get_legal_moves(
+    hand: list[Card],
+    table_cards: list[tuple[int, Card]],
+    trump: Suit,
+    partner_is_winning: bool,
+) -> list[Card]:
     if len(table_cards) == 0:
         return list(hand)
 
-    lead_suit = table_cards[0][1].suit
-    winner_info = winner_in_this_move(table_cards, trump)
-    current_best_card = winner_info[1]
+    lead_suit: Suit = table_cards[0][1].suit
+    winner_info: tuple[int, Card] = winner_in_this_move(table_cards, trump)
+    current_best_card: Card = winner_info[1]
 
-    same_suit_cards = []
-    trump_cards = []
+    same_suit_cards: list[Card] = []
+    trump_cards: list[Card] = []
     for card in hand:
         if card.suit == lead_suit:
             same_suit_cards.append(card)
@@ -39,7 +48,7 @@ def get_legal_moves(hand, table_cards, trump, partner_is_winning):
 
     if len(same_suit_cards) > 0:
         if lead_suit == trump and not partner_is_winning:
-            higher_trumps = []
+            higher_trumps: list[Card] = []
             for card in same_suit_cards:
                 if TRUMP_POWER[card.rank] > TRUMP_POWER[current_best_card.rank]:
                     higher_trumps.append(card)
@@ -60,26 +69,31 @@ def get_legal_moves(hand, table_cards, trump, partner_is_winning):
     return list(hand)
 
 
-def play_single_round(bots, trump_chooser_strategy, dealer_idx=0, verbose=False):
-    deck = create_deck()
+def play_single_round(
+    bots: list[Any],
+    trump_chooser_strategy: Callable[[list[list[Card]], Card, int], tuple[Suit, int]],
+    dealer_idx: int = 0,
+    verbose: bool = False,
+) -> dict[str, list[int]]:
+    deck: list[Card] = create_deck()
     random.shuffle(deck)
 
-    hands = [[], [], [], []]
+    hands: list[list[Card]] = [[], [], [], []]
     for i in range(4):
         hands[i] = deck[i * 6:(i + 1) * 6]
 
-    open_card = deck[24]
-    remaining_cards = deck[25:]
+    open_card: Card = deck[24]
+    remaining_cards: list[Card] = deck[25:]
 
     trump, bidder_idx = trump_chooser_strategy(hands, open_card, dealer_idx)
-    bidding_team = bidder_idx % 2
+    bidding_team: int = bidder_idx % 2
 
     if verbose:
         print("Открытая карта:", open_card, "| Козырь:", trump, "(заказала Команда", bidding_team, ")")
 
-    draw_idx = 0
+    draw_idx: int = 0
     for i in range(4):
-        player = (dealer_idx + 1 + i) % 4
+        player: int = (dealer_idx + 1 + i) % 4
         if player == bidder_idx:
             hands[player].append(open_card)
             hands[player].append(remaining_cards[draw_idx])
@@ -89,32 +103,32 @@ def play_single_round(bots, trump_chooser_strategy, dealer_idx=0, verbose=False)
             hands[player].append(remaining_cards[draw_idx + 1])
             draw_idx += 2
 
-    combo_points = [0, 0]
+    combo_points: list[int] = [0, 0]
     for player in range(4):
-        combos = find_combinations(hands[player], trump)
-        team = player % 2
+        combos: dict[str, int] = find_combinations(hands[player], trump)
+        team: int = player % 2
         combo_points[team] += combos['total_combo_points']
 
-    trick_points = [0, 0]
-    lead_player = (dealer_idx + 1) % 4
+    trick_points: list[int] = [0, 0]
+    lead_player: int = (dealer_idx + 1) % 4
 
     for trick_num in range(1, 9):
-        table_cards = []
+        table_cards: list[tuple[int, Card]] = []
 
         for step in range(4):
-            current_player = (lead_player + step) % 4
-            partner_idx = (current_player + 2) % 4
+            current_player: int = (lead_player + step) % 4
+            partner_idx: int = (current_player + 2) % 4
 
-            partner_is_winning = False
+            partner_is_winning: bool = False
             if len(table_cards) > 0:
                 winner_idx, best_card = winner_in_this_move(table_cards, trump)
                 if winner_idx == partner_idx:
                     partner_is_winning = True
 
-            legal_moves = get_legal_moves(
+            legal_moves: list[Card] = get_legal_moves(
                 hands[current_player], table_cards, trump, partner_is_winning
             )
-            chosen_card = bots[current_player].choose_card(
+            chosen_card: Card = bots[current_player].choose_card(
                 hands[current_player], legal_moves, table_cards, trump, partner_is_winning
             )
 
@@ -122,11 +136,11 @@ def play_single_round(bots, trump_chooser_strategy, dealer_idx=0, verbose=False)
             table_cards.append((current_player, chosen_card))
 
         trick_winner, winning_card = winner_in_this_move(table_cards, trump)
-        winner_team = trick_winner % 2
+        winner_team: int = trick_winner % 2
 
-        points = 0
+        points: int = 0
         for item in table_cards:
-            card = item[1]
+            card: Card = item[1]
             points += get_card_points(card, trump)
 
         if trick_num == 8:
@@ -136,25 +150,25 @@ def play_single_round(bots, trump_chooser_strategy, dealer_idx=0, verbose=False)
         lead_player = trick_winner
 
         if verbose:
-            moves_list = []
+            moves_list: list[str] = []
             for p, c in table_cards:
                 moves_list.append(f"P{p}: {c}")
-            moves_str = ", ".join(moves_list)
+            moves_str: str = ", ".join(moves_list)
             print(f"Взятка {trick_num}: [{moves_str}] -> Забрал P{trick_winner} (+{points} очк.)")
 
-    total_scores = [
+    total_scores: list[int] = [
         trick_points[0] + combo_points[0],
         trick_points[1] + combo_points[1]
     ]
 
-    defender_team = 1 - bidding_team
+    defender_team: int = 1 - bidding_team
     if total_scores[bidding_team] <= total_scores[defender_team]:
         if verbose:
             print(f"БАЙТ! Команда {bidding_team} не добрала очки.")
         total_scores[defender_team] += total_scores[bidding_team]
         total_scores[bidding_team] = 0
 
-    result = {
+    result: dict[str, list[int]] = {
         'trick_points': trick_points,
         'combo_points': combo_points,
         'total_scores': total_scores,
