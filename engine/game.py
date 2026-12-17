@@ -1,9 +1,11 @@
 import random
 from typing import Any, Callable
 from engine.cards import (
-    Card, Suit, SUITS, TRUMP_POWER, NON_TRUMP_POWER,
-    create_deck, get_card_points, compare_cards, find_combinations
+    TRUMP_POWER,
+    create_deck, get_card_points, compare_cards, find_combinations,
 )
+from engine.enums import Suit
+from engine.structures import Card, CombinationsResult, RoundResult
 
 
 def winner_in_this_move(
@@ -74,7 +76,7 @@ def play_single_round(
     trump_chooser_strategy: Callable[[list[list[Card]], Card, int], tuple[Suit, int]],
     dealer_idx: int = 0,
     verbose: bool = False,
-) -> dict[str, list[int]]:
+) -> RoundResult:
     deck: list[Card] = create_deck()
     random.shuffle(deck)
 
@@ -105,9 +107,9 @@ def play_single_round(
 
     combo_points: list[int] = [0, 0]
     for player in range(4):
-        combos: dict[str, int] = find_combinations(hands[player], trump)
+        combos: CombinationsResult = find_combinations(hands[player], trump)
         team: int = player % 2
-        combo_points[team] += combos['total_combo_points']
+        combo_points[team] += combos.total_combo_points
 
     trick_points: list[int] = [0, 0]
     lead_player: int = (dealer_idx + 1) % 4
@@ -168,9 +170,8 @@ def play_single_round(
         total_scores[defender_team] += total_scores[bidding_team]
         total_scores[bidding_team] = 0
 
-    result: dict[str, list[int]] = {
-        'trick_points': trick_points,
-        'combo_points': combo_points,
-        'total_scores': total_scores,
-    }
-    return result
+    return RoundResult(
+        trick_points=(trick_points[0], trick_points[1]),
+        combo_points=(combo_points[0], combo_points[1]),
+        total_scores=(total_scores[0], total_scores[1]),
+    )

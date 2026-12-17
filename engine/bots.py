@@ -1,5 +1,7 @@
-from engine.cards import Card, Suit, TRUMP_POWER, NON_TRUMP_POWER, get_card_points
+from engine.cards import TRUMP_POWER, NON_TRUMP_POWER, get_card_points
+from engine.enums import Rank, Suit
 from engine.game import winner_in_this_move, play_single_round
+from engine.structures import Card
 
 
 class HeuristicBot:
@@ -60,12 +62,12 @@ class HeuristicBot:
             for card in legal_moves:
                 if card.suit == trump:
                     trumps.append(card)
-                elif card.rank == 'A':
+                elif card.rank == Rank.ACE:
                     non_trump_aces.append(card)
 
             strong_trumps: list[Card] = []
             for card in trumps:
-                if card.rank == 'J' or card.rank == '9':
+                if card.rank == Rank.JACK or card.rank == Rank.NINE:
                     strong_trumps.append(card)
 
             if len(strong_trumps) > 0:
@@ -81,15 +83,15 @@ class HeuristicBot:
 
             is_last_to_act: bool = (len(table_cards) == 3)
             has_strong_trump: bool = (
-                current_best.suit == trump and (current_best.rank == 'J' or current_best.rank == '9')
+                current_best.suit == trump and (current_best.rank == Rank.JACK or current_best.rank == Rank.NINE)
             )
-            has_side_ace: bool = (current_best.suit != trump and current_best.rank == 'A')
+            has_side_ace: bool = (current_best.suit != trump and current_best.rank == Rank.ACE)
 
             partner_is_safe: bool = is_last_to_act or has_strong_trump or has_side_ace
 
             fat_cards: list[Card] = []
             for card in legal_moves:
-                if card.suit != trump and (card.rank == '10' or card.rank == 'A'):
+                if card.suit != trump and (card.rank == Rank.TEN or card.rank == Rank.ACE):
                     fat_cards.append(card)
 
             if partner_is_safe and len(fat_cards) > 0:
@@ -138,7 +140,7 @@ if __name__ == '__main__':
 
     for round_num in range(100):
         res = play_single_round(bots, simple_trump_strategy, dealer_idx=round_num % 4, verbose=False)
-        pts_sum = res['trick_points'][0] + res['trick_points'][1]
+        pts_sum = res.trick_points[0] + res.trick_points[1]
         assert pts_sum == 162, f"Ошибка в раздаче {round_num}: сумма очков {pts_sum} != 162"
 
     print("Все 100 раздач успешно сыграны! Сумма очков за взятки всегда равна 162.")
