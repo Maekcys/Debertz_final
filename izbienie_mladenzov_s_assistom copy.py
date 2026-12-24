@@ -220,4 +220,4 @@ def run_battle(
 
 
 if __name__ == '__main__':
-    run_battle(num_rounds=5000, threshold=0.70)
+    run_battle(num_rounds=5000, threshold=0.62)
